@@ -10,12 +10,16 @@
   // ---------- Villains ----------
   const VILLAINS = [
     { id: "glitch", name: "GLITCH KING", tier: 0, scale: 1.08, hp: 100, speed: 1.7, dmgMul: 0.85,
-      R: "#4a2470", G: "#1b1b1f", C: "#ff3df2", face: "#111111", nameCol: "#ff3df2", proj: "#ff3df2", bg: "night" },
+      R: "#4a2470", G: "#1b1b1f", C: "#ff3df2", face: "#111111", nameCol: "#ff3df2", proj: "#ff3df2", bg: "night",
+      special: "warp", specialName: "GLITCH WARP!", tip: "Tip: hold DOWN to block his warp attack!" },
     { id: "brute", name: "LAVA BRUTE", tier: 1, scale: 1.2, hp: 115, speed: 1.3, dmgMul: 0.85,
-      R: "#3a2a22", G: "#ff7a1a", C: "#ffd23f", face: "#1a1210", nameCol: "#ff7a1a", proj: "#ff5a1a", bg: "lava" },
+      R: "#3a2a22", G: "#ff7a1a", C: "#ffd23f", face: "#1a1210", nameCol: "#ff7a1a", proj: "#ff5a1a", bg: "lava",
+      special: "erupt", specialName: "LAVA GEYSERS!", tip: "Tip: step off the glowing cracks!" },
     { id: "overlord", name: "OBSIDIAN OVERLORD", tier: 2, boss: true, scale: 1.6, hp: 200, speed: 1.15, dmgMul: 0.8,
-      R: "#3a2d66", G: "#7a5cc4", C: "#d38bff", face: "#0a0612", nameCol: "#b14bff", proj: "#b14bff", bg: "void" },
+      R: "#3a2d66", G: "#7a5cc4", C: "#d38bff", face: "#0a0612", nameCol: "#b14bff", proj: "#b14bff", bg: "void",
+      special: "vortex", specialCd: 480, specialName: "VOID VORTEX!", tip: "Tip: JUMP vortex & waves, BLOCK the beam!" },
   ];
+  const SPECIALS = ["warp", "erupt", "vortex"];
 
   // ---------- Input ----------
   const keys = {}, pressed = {};
@@ -80,13 +84,18 @@
     blast: { start: 12, active: 0, rec: 16, spawn: "ball" },
     stomp: { start: 22, active: 0, rec: 22, spawn: "wave" },   // boss only
     beam: { start: 26, active: 0, rec: 18, spawn: "beam" },    // boss only
+    // Special moves, one per villain
+    warp: { start: 22, active: 0, rec: 4, spawn: "warp" },      // Glitch King: vanish, reappear behind you...
+    warpstrike: { start: 16, active: 4, rec: 14, dmg: 10, box: [10, -42, 26, 10], shout: "GLITCH!" }, // ...then strike
+    erupt: { start: 24, active: 0, rec: 26, spawn: "geysers" }, // Lava Brute: lava bursts out of the floor
+    vortex: { start: 26, active: 0, rec: 20, spawn: "vortex" }, // Overlord: a black hole that pulls you in
   };
-  const COOLDOWN = { blast: 110, stomp: 150, beam: 130 };
+  const COOLDOWN = { blast: 110, stomp: 150, beam: 130, special: 300 };
   const GRAVITY = 0.45, JUMP = -8.2;
 
   // ---------- Game state ----------
   let running = false, raf = null;
-  let hero, villain, foe, projectiles, sparks, pops;
+  let hero, villain, foe, projectiles, sparks, pops, hazards = [], callout = null, specialHits = 0;
   let phase, phaseT, timer, round, wins, result, shake = 0, banner = null;
   let stage = 0;
   let ai;
@@ -100,7 +109,7 @@
     const hp = isHero ? 100 : prof.hp;
     return { isHero, prof, x, y: GROUND, vx: 0, vy: 0, hp, maxHp: hp, shown: hp, face: isHero ? 1 : -1,
       scale: isHero ? 1 : prof.scale, heavy: !isHero && prof.boss, speed: isHero ? 1.7 : prof.speed,
-      state: "idle", t: 0, move: null, hit: false, cd: { blast: 0, stomp: 0, beam: 0 },
+      state: "idle", t: 0, move: null, hit: false, cd: { blast: 0, stomp: 0, beam: 0, special: 180 },
       flash: 0, blocking: false, anim: 0, enraged: false };
   }
 
@@ -108,7 +117,7 @@
 
   function startStage() {
     foe = VILLAINS[stage];
-    round = 1;
+    round = 1; specialHits = 0;
     wins = { h: 0, v: 0 };
     resetRound();
     phase = "vs"; phaseT = 0;
@@ -118,7 +127,7 @@
   function resetRound() {
     hero = makeFighter(true, 110);
     villain = makeFighter(false, W - 110, foe);
-    projectiles = []; sparks = []; pops = []; banner = null;
+    projectiles = []; sparks = []; pops = []; banner = null; hazards = []; callout = null;
     timer = (foe.boss ? 99 : 60) * 60;
     phase = "intro"; phaseT = 0;
     ai = { wait: 40, held: {} };
@@ -170,8 +179,17 @@
 
   function startMove(f, name) {
     f.state = "attack"; f.move = name; f.t = 0; f.hit = false;
-    if (COOLDOWN[name]) f.cd[name] = Math.round(COOLDOWN[name] * (f.enraged ? 0.7 : 1));
-    if (name === "stomp") sfx(90, 0.3, "triangle", 0.05, 60);
+    const isSpecial = SPECIALS.includes(name);
+    const cdKey = isSpecial ? "special" : name;
+    const base = isSpecial ? (f.prof.specialCd || COOLDOWN.special) : COOLDOWN[cdKey];
+    if (base) f.cd[cdKey] = Math.round(base * (f.enraged ? 0.7 : 1));
+    if (isSpecial) {
+      callout = { txt: f.prof.specialName, col: f.prof.nameCol, t: 80 };
+      if (name === "warp") sfx(1200, 0.35, "square", 0.03, -1000);
+      else if (name === "erupt") sfx(70, 0.45, "sawtooth", 0.06, 40);
+      else sfx(300, 0.6, "sine", 0.06, -240);
+    } else if (name === "warpstrike") sfx(700, 0.12, "square", 0.04, 300);
+    else if (name === "stomp") sfx(90, 0.3, "triangle", 0.05, 60);
     else if (name === "beam") sfx(200, 0.4, "sawtooth", 0.03, 600);
     else sfx(name === "kick" ? 160 : 240, 0.05, "triangle", 0.04);
   }
@@ -211,6 +229,7 @@
     if (inp.blast && f.cd.blast <= 0 && onGround) return go("blast");
     if (inp.stomp && f.cd.stomp <= 0 && onGround) return go("stomp");
     if (inp.beam && f.cd.beam <= 0 && onGround) return go("beam");
+    if (inp.special && f.prof && f.prof.special && f.cd.special <= 0 && onGround) return go(f.prof.special);
 
     if (onGround) {
       const spd = f.speed * (f.enraged ? 1.3 : 1);
@@ -245,17 +264,25 @@
     }
   }
 
-  function applyHit(o, attacker, dir, dmg, hx, hy, shout, chip = 1) {
-    const canBlock = o.blocking && o.y >= GROUND && ["idle", "walk", "block"].includes(o.state);
+  function applyHit(o, attacker, dir, dmg, hx, hy, shout, chip = 1, unblockable = false) {
+    const canBlock = !unblockable && o.blocking && o.y >= GROUND && ["idle", "walk", "block"].includes(o.state);
     if (canBlock) {
       o.hp = Math.max(0, o.hp - chip);
       o.state = "blockstun"; o.t = 10; o.vx = dir * (o.heavy ? 0.5 : 2);
       sfx(180, 0.06, "triangle", 0.05);
       burst(hx, hy, "#cfd8ff", 4);
       pop(hx, hy, "BLOCK", "#cfd8ff");
+    } else if (!o.isHero && o.state === "attack" && SPECIALS.includes(o.move) && o.hp - Math.ceil(dmg / 2) > 0) {
+      // special moves can't be interrupted: the villain is armored (half damage) and keeps going
+      o.hp -= Math.ceil(dmg / 2); o.flash = 6; shake = 4;
+      shout = "ARMOR!";
+      sfx(120, 0.1, "sawtooth", 0.05, -70);
+      burst(hx, hy, "#cfd8ff", 6);
+      pop(hx, hy, shout, "#cfd8ff");
     } else {
       o.hp = Math.max(0, o.hp - dmg);
       o.state = "hit"; o.move = null; o.flash = 6;
+      if (o.isHero && ["GLITCH!", "HOT!", "WHOOSH!"].includes(shout)) specialHits++;
       o.t = o.heavy ? 8 : 16;
       o.vx = dir * (o.heavy ? 1 : 3);
       if (o.y < GROUND) o.vy = -3;
@@ -281,6 +308,16 @@
     if (f.heavy) for (let i = 0; i < 4; i++) setTimeout(() => burst(f.x + (Math.random() - 0.5) * 50, f.y - 40, "#b14bff", 16), i * 200);
   }
 
+  // Where the Overlord's vortex opens: in front of him if you're far away,
+  // or behind YOU if you're up close (so it never appears right on top of you)
+  function vortexSpot(f) {
+    const o = f.isHero ? villain : hero, side = Math.sign(o.x - f.x) || 1;
+    if (Math.abs(o.x - f.x) >= 100) return { x: f.x + side * 22 * f.scale, dir: side };
+    const x = o.x + side * 80;
+    return x > 20 && x < W - 20 ? { x, dir: -side } : null;
+  }
+  function specialReady(f) { return f.prof.special !== "vortex" || !!vortexSpot(f); }
+
   function spawn(f, kind) {
     const s = f.scale, col = f.isHero ? suit().C : f.prof.proj, fast = f.enraged ? 1.2 : 1;
     if (kind === "ball") {
@@ -294,6 +331,123 @@
     } else if (kind === "beam") {
       projectiles.push({ kind, x: f.x + f.face * 22 * s, y: GROUND - 34, w: 24, h: 6, vx: f.face * 6.5 * fast, dmg: damageFrom(f, 12), owner: f, col, chip: 2 });
       sfx(900, 0.3, "square", 0.04, -700);
+    } else if (kind === "warp") {
+      // vanish in a puff of static, pop up behind the other fighter, then strike
+      const o = f.isHero ? villain : hero;
+      const side = Math.sign(o.x - f.x) || 1, gap = 22 + 11 * s, edge = 14 * s;
+      let nx = o.x + side * gap;
+      if (nx < edge || nx > W - edge) nx = o.x - side * gap; // wall behind them: appear in front instead
+      burst(f.x, f.y - 30 * s, f.prof.C, 14);
+      f.x = Math.max(edge, Math.min(W - edge, nx));
+      f.face = o.x > f.x ? 1 : -1;
+      burst(f.x, f.y - 30 * s, f.prof.C, 14);
+      startMove(f, "warpstrike");
+    } else if (kind === "geysers") {
+      // three glowing cracks: one under the hero and one on each side
+      const o = f.isHero ? villain : hero;
+      const spots = [o.x, o.x - 85, o.x + 85].map((x) => Math.max(20, Math.min(W - 20, x)));
+      spots.forEach((x, i) => {
+        if (i > 0 && Math.abs(x - spots[0]) < 30) return;
+        hazards.push({ kind: "geyser", x, warn: 55 + i * 8, life: 26, hit: false, owner: f, dmg: damageFrom(f, 12), age: 0 });
+      });
+      shake = 8;
+      burst(f.x + f.face * 14 * s, GROUND - 2, "#ff7a1a", 14);
+    } else if (kind === "vortex") {
+      const spot = vortexSpot(f);
+      if (!spot) return;
+      hazards.push({ kind: "vortex", x: spot.x, y: GROUND - 20, life: 220, vx: spot.dir * 0.35,
+        owner: f, dmg: damageFrom(f, 13), age: 0 });
+      burst(spot.x, GROUND - 20, "#b14bff", 12);
+    }
+  }
+
+  // ---------- Special-move hazards (lava geysers, void vortex) ----------
+  function updateHazards() {
+    const live = phase === "fight";
+    hazards.forEach((z) => {
+      z.age++;
+      if (z.kind === "geyser") {
+        if (z.warn > 0) {
+          z.warn--;
+          if (z.warn % 12 === 0 && z.warn > 0) sfx(140, 0.05, "triangle", 0.03);
+          if (z.warn === 0) { shake = Math.max(shake, 5); sfx(80, 0.4, "sawtooth", 0.06, 120); burst(z.x, GROUND - 10, "#ffd23f", 10); }
+          return;
+        }
+        z.life--;
+        if (live && !z.hit && hero.state !== "ko" && Math.abs(hero.x - z.x) < 14 && hero.y > GROUND - 64) {
+          z.hit = true;
+          applyHit(hero, z.owner, Math.sign(hero.x - z.x) || 1, z.dmg, z.x, hero.y - 30, "HOT!", 0, true);
+        }
+        if (z.age % 3 === 0) sparks.push({ x: z.x + (Math.random() - 0.5) * 14, y: GROUND - 60 * Math.random(), vx: (Math.random() - 0.5) * 2, vy: -2 - Math.random() * 2, life: 14, col: Math.random() < 0.5 ? "#ffd23f" : "#ff5a1a" });
+      } else if (z.kind === "vortex") {
+        z.life--;
+        z.x += z.vx;
+        // pulls the hero in (only on the ground, so jumping over it works)
+        if (live && z.age > 20 && hero.state !== "ko" && hero.y >= GROUND) {
+          const dx = z.x - hero.x;
+          // only while it is heading at you: once you jump past it, you are free
+          if (Math.abs(dx) < 170 && Math.sign(z.vx) === Math.sign(-dx)) hero.x = Math.max(14, Math.min(W - 14, hero.x + Math.sign(dx) * 0.6));
+        }
+        const box = { x: z.x - 8, y: z.y - 4, w: 16, h: 16 }; // a bit smaller than it looks: easy to jump
+        if (live && z.age > 20 && hero.state !== "ko" && hero.y >= GROUND - 4 && overlap(box, hurtbox(hero))) { // in the air = safe
+          z.life = 0;
+          applyHit(hero, z.owner, Math.sign(hero.x - z.x) || 1, z.dmg, z.x, z.y, "WHOOSH!", 0, true);
+          burst(z.x, z.y, "#b14bff", 16);
+        }
+        // the hero's blast pops it
+        projectiles.forEach((p) => {
+          if (z.life > 0 && p.owner === hero && !p.dead && Math.abs(p.x - z.x) < 16 && Math.abs(p.y - z.y) < 22) {
+            p.dead = true; z.life = 0;
+            burst(z.x, z.y, "#ffffff", 18); pop(z.x, z.y - 10, "POP!", "#66f6ff");
+            sfx(500, 0.25, "square", 0.05, 500);
+          }
+        });
+        if (z.x < -20 || z.x > W + 20) z.life = 0;
+      }
+    });
+    hazards = hazards.filter((z) => z.life > 0);
+  }
+
+  function drawHazard(z) {
+    if (z.kind === "geyser") {
+      if (z.warn > 0) {
+        const blink = z.warn < 20 ? z.age % 4 < 2 : z.age % 10 < 6;
+        ctx.globalAlpha = blink ? 0.95 : 0.45;
+        r(z.x - 14, GROUND - 3, 28, 3, "#ff5a1a");
+        r(z.x - 9, GROUND - 5, 4, 2, "#ffd23f"); r(z.x + 3, GROUND - 6, 5, 3, "#ffd23f"); r(z.x - 2, GROUND - 4, 3, 1, "#ffffff");
+        // see-through warning glow, so you can spot it even when standing on it
+        ctx.globalAlpha = blink ? 0.28 : 0.12;
+        r(z.x - 12, GROUND - 60, 24, 57, "#ff5a1a");
+        ctx.globalAlpha = 1;
+        if (blink) text("!", z.x, GROUND - 64, 9, "#ffd23f");
+        return;
+      }
+      const grow = Math.min(1, (26 - z.life + 1) / 5), h = Math.round(72 * grow * (z.life < 6 ? z.life / 6 : 1));
+      ctx.globalAlpha = 0.35; r(z.x - 13, GROUND - h - 4, 26, h + 4, "#ff5a1a"); ctx.globalAlpha = 1;
+      r(z.x - 9, GROUND - h, 18, h, "#ff5a1a");
+      r(z.x - 5, GROUND - h, 10, h, "#ffd23f");
+      r(z.x - 2, GROUND - h + 2, 4, Math.max(0, h - 4), "#fff3b0");
+      r(z.x - 11, GROUND - h - 4, 8, 6, "#ff7a1a"); r(z.x + 3, GROUND - h - 6, 8, 7, "#ff7a1a");
+      return;
+    }
+    if (z.kind === "vortex") {
+      const sz = Math.min(1, z.age / 20) * (z.life < 15 ? z.life / 15 : 1);
+      ctx.save();
+      ctx.translate(Math.round(z.x), Math.round(z.y));
+      ctx.globalAlpha = 0.25; r(-22 * sz, -22 * sz, 44 * sz, 44 * sz, "#b14bff"); ctx.globalAlpha = 1;
+      ctx.rotate(z.age * 0.15);
+      r(-14 * sz, -14 * sz, 28 * sz, 28 * sz, "#2a1e48");
+      ctx.rotate(-z.age * 0.27);
+      r(-10 * sz, -10 * sz, 20 * sz, 20 * sz, "#b14bff");
+      ctx.rotate(z.age * 0.2);
+      r(-6 * sz, -6 * sz, 12 * sz, 12 * sz, "#0a0612");
+      r(-2, -2, 4, 4, "#ffffff");
+      ctx.restore();
+      // bits of dust getting sucked in
+      for (let i = 0; i < 3; i++) {
+        const a = z.age * 0.12 + i * 2.1, d = 30 - ((z.age * 1.5 + i * 10) % 28);
+        r(Math.round(z.x + Math.cos(a) * d), Math.round(z.y + Math.sin(a) * d), 2, 2, "#d38bff");
+      }
     }
   }
 
@@ -342,6 +496,11 @@
       if (!P.boss && Math.random() < 0.5) { inp.up = true; held = { [fwd]: true }; } else held = { down: true };
     } else if (heroSwinging && Math.random() < skill) {
       held = { down: true };
+    } else if (hazards.some((z) => z.kind === "vortex")) {
+      // while his vortex is out, the Overlord guards instead of punching you into it
+      if (dist < reach + 12) held = { down: true };
+    } else if (P.special && v.cd.special <= 0 && specialReady(v) && r < 0.3 + 0.1 * P.tier && !hazards.length) {
+      inp.special = true;                       // signature move!
     } else if (P.boss) {
       if (dist > 110) {
         if (r < 0.35 && v.cd.beam <= 0) inp.beam = true;
@@ -400,16 +559,17 @@
     } else if (phase === "intro") {
       control(hero, villain, none); control(villain, hero, none);
       if (phaseT === 90) sfx(440, 0.3, "square", 0.05, 440);
-      if (phaseT > 140) { phase = "fight"; phaseT = 0; }
+      if (phaseT > 140) { phase = "fight"; phaseT = 0; villain.cd.special = 180; } // first special ~3 s into the round
     } else if (phase === "fight") {
       timer--;
       control(hero, villain, playerInput());
       if (phase === "fight") control(villain, hero, aiInput());
       updateProjectiles();
+      if (phase === "fight") updateHazards();
       if (phase === "fight" && timer <= 0) { phase = "timeout"; phaseT = 0; sfx(200, 0.4, "square", 0.05); }
     } else if (phase === "ko" || phase === "timeout") {
       const slow = phase === "ko" && phaseT < 50 && phaseT % 2;
-      if (!slow) { control(hero, villain, none); control(villain, hero, none); updateProjectiles(); }
+      if (!slow) { control(hero, villain, none); control(villain, hero, none); updateProjectiles(); updateHazards(); }
       if (phaseT > 160) endRound();
     } else if (phase === "over") {
       control(hero, villain, none); control(villain, hero, none);
@@ -438,6 +598,7 @@
     pops.forEach((p) => { p.y -= 0.5; p.life--; });
     pops = pops.filter((p) => p.life > 0);
     if (banner && --banner.t <= 0) banner = null;
+    if (callout && --callout.t <= 0) callout = null;
     if (shake > 0) shake--;
     for (const k in pressed) pressed[k] = false;
   }
@@ -546,6 +707,16 @@
     if (f.flash > 0 && f.flash % 2) { c.R = c.G = c.F = "#ffffff"; }
     const id = f.isHero ? "hero" : f.prof.id;
 
+    // Glitch warp: flicker into static before vanishing
+    if (f.state === "attack" && f.move === "warp" && f.t % 4 < 2) {
+      const s = f.scale;
+      for (let i = 0; i < 9; i++) {
+        r(Math.round(f.x + (Math.random() - 0.5) * 26 * s), Math.round(f.y - Math.random() * 58 * s),
+          Math.round(3 + Math.random() * 9), 2, Math.random() < 0.5 ? f.prof.C : "#ffffff");
+      }
+      return;
+    }
+
     ctx.save();
     ctx.translate(Math.round(f.x), Math.round(f.y));
     if (f.state === "ko" && f.y >= GROUND) { ctx.translate(0, -12 * f.scale); ctx.rotate(-f.face * Math.PI / 2); }
@@ -621,7 +792,10 @@
       r(-18, -46, 4, 4, c.C); r(14, -46, 4, 4, c.C);
     }
     // front arm
-    if (atk === "punch" && swing) { r(10, -40, 20, 7, c.R); r(28, -41, 7, 9, c.G); }
+    if ((atk === "punch" || atk === "warpstrike") && swing) { r(10, -40, 20, 7, c.R); r(28, -41, 7, 9, c.G); }
+    else if (atk === "warpstrike") { r(-2, -40, 12, 7, c.R); r(-4, -41, 6, 9, c.C); } // wind-up
+    else if (atk === "erupt") { r(11, -50, 6, 18, c.R); r(11, -54, 6, 5, c.G); }      // fist raised to smash
+    else if (atk === "vortex") { r(10, -40, 14, 7, c.R); r(22, -44, 8, 14, c.C); ctx.globalAlpha = 0.4; r(20, -48, 14, 22, "#b14bff"); ctx.globalAlpha = 1; }
     else if (atk === "blast" && f.t >= st - 4) {
       r(10, -40, 18, 7, c.R); r(26, -41, 4, 9, c.C);
       ctx.globalAlpha = 0.5; r(28, -44, 6, 15, c.C); ctx.globalAlpha = 1;
@@ -698,6 +872,7 @@
       text("ROMAN", W / 4, 124, 9, "#66f6ff");
       text("VS", W / 2, 124, 10, "#ffffff");
       text(foe.name, (W * 3) / 4, 124, foe.name.length > 12 ? 7 : 9, foe.nameCol);
+      text("SPECIAL MOVE: " + foe.specialName.replace("!", ""), W / 2, 141, 6, "#ffffff");
     } else if (phase === "intro") {
       if (phaseT < 90) text(foe.boss ? (round === 1 ? "BOSS FIGHT!" : "ROUND " + round) : "ROUND " + round, W / 2, 95, 16, "#ffd166");
       else text("FIGHT!", W / 2, 95, 20, "#ff5b5b");
@@ -716,12 +891,16 @@
         text(next.boss ? "Next: THE FINAL BOSS..." : "Next challenger: " + next.name, W / 2, 110, 7, next.boss ? "#ff5b5b" : "#66f6ff");
       } else {
         text("SO CLOSE!", W / 2, 90, 18, "#ff5b5b");
-        text(foe.boss ? "Tip: JUMP the shockwave, BLOCK the beam!" : "Every hero gets back up!", W / 2, 110, 7, "#ffffff");
+        text(foe.tip, W / 2, 110, 7, "#ffffff");
       }
       const again = result === "win" ? "PRESS ENTER OR PUNCH TO CONTINUE" : result === "champion" ? "PRESS ENTER OR PUNCH TO PLAY AGAIN" : "PRESS ENTER OR PUNCH TO TRY AGAIN";
       if (Math.floor(phaseT / 30) % 2) text(again, W / 2, 132, 6, "#ffffff");
     }
     if (banner) text(banner.txt, W / 2, 70, 9, banner.col);
+    if (callout && phase === "fight") {
+      const big = callout.t > 70 ? 12 : 10;
+      text(callout.txt, W / 2, banner ? 86 : 62, big, callout.col);
+    }
   }
 
   function draw() {
@@ -734,7 +913,11 @@
     });
     // draw a KO'd fighter underneath the other one
     [villain, hero].sort((a, b) => (b.state === "ko") - (a.state === "ko")).forEach(drawFighter);
+    hazards.forEach(drawHazard);
     projectiles.forEach(drawProjectile);
+    // warning "!" before the glitch strike lands
+    if (villain.state === "attack" && villain.move === "warpstrike" && villain.t < startup(villain, MOVES.warpstrike))
+      text("!", villain.x, villain.y - 64 * villain.scale, 12, "#ff3df2");
     sparks.forEach((s) => r(Math.round(s.x), Math.round(s.y), 3, 3, s.col));
     pops.forEach((p) => { ctx.globalAlpha = Math.min(1, p.life / 15); text(p.txt, p.x, p.y, 8, p.col); ctx.globalAlpha = 1; });
     ctx.restore();
@@ -773,5 +956,8 @@
   window.fightStatus = () => ({ stage: stage + 1, villain: foe.name, phase, round, result, wins: { ...wins },
     heroHp: hero.hp, villainHp: villain.hp, enraged: villain.enraged, heroState: hero.state, villainState: villain.state, timer: Math.ceil(timer / 60),
     dist: Math.round(Math.abs(villain.x - hero.x)), villainMove: villain.move,
-    threats: projectiles.filter((p) => p.owner === villain).map((p) => ({ kind: p.kind, dx: Math.round((p.x - hero.x) * -Math.sign(p.vx)) })) });
+    threats: projectiles.filter((p) => p.owner === villain).map((p) => ({ kind: p.kind, dx: Math.round((p.x - hero.x) * -Math.sign(p.vx)) })),
+    villainT: villain.t, villainX: Math.round(villain.x), heroX: Math.round(hero.x), heroY: Math.round(hero.y), heroBlastCd: hero.cd.blast,
+    hazards: hazards.map((z) => ({ kind: z.kind, dx: Math.round(z.x - hero.x), warn: z.warn || 0, age: z.age })),
+    callout: callout && callout.txt, specialHits });
 })();
