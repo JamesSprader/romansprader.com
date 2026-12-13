@@ -61,6 +61,7 @@
       <button id="resetMine" class="btn small">NEW MINE ↻</button>
       <button id="fightBtn" class="btn small fight-btn" hidden>⚔ ENTER THE BATTLE ARENA ▶</button>
       <button id="brawlBtn" class="btn small fight-btn brawl-btn" hidden>🏙 BLOCK CITY BRAWL ▶</button>
+      <button id="visionBtn" class="btn small fight-btn vision-btn" hidden>🎯 ARMOR VISION ▶</button>
     </section>
 
     <section id="about" class="panel">
@@ -156,8 +157,35 @@
     </div>
   </div>
 
+  <div id="vision" class="arena" hidden>
+    <div class="arena-inner">
+      <div class="arena-top">
+        <span>🎯 ARMOR VISION</span>
+        <div>
+          <button id="visionMute" class="btn small">SOUND: ON</button>
+          <button id="visionClose" class="btn small">EXIT ✕</button>
+        </div>
+      </div>
+      <canvas id="visionCanvas" class="game-canvas" width="384" height="216" aria-label="First-person robot blaster: clear the robot factory and beat the boss"></canvas>
+      <div class="pad">
+        <div class="pad-group">
+          <button data-k="turnL" aria-label="Turn left">⟲</button>
+          <button data-k="fwd" aria-label="Walk forward">▲</button>
+          <button data-k="back" aria-label="Walk back">▼</button>
+          <button data-k="turnR" aria-label="Turn right">⟳</button>
+        </div>
+        <div class="pad-group">
+          <button data-k="fire" class="atk">FIRE</button>
+          <button data-k="mega" class="atk blast">MEGA</button>
+        </div>
+      </div>
+      <p class="controls">Move: ↑ ↓ or W S · Turn: ← → (or click the game to aim with the mouse) · Side-step: A D · Blast: Space or J (hold to keep firing) · Mega blast: L · Exit: Esc</p>
+    </div>
+  </div>
+
   <script src="script.js"></script>
   <script src="fight.js"></script>
   <script src="brawl.js"></script>
+  <script src="fps.js"></script>
 </body>
 </html>

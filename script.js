@@ -134,7 +134,7 @@ function collect(el, e) {
   document.body.appendChild(p);
   setTimeout(() => p.remove(), 900);
   if (crystalsFound >= CRYSTALS_TO_WIN) {
-    msg.innerHTML = '<span class="cyan">SUIT FULLY CHARGED! Two games unlocked: the Battle Arena and Block City Brawl!</span>';
+    msg.innerHTML = '<span class="cyan">SUIT FULLY CHARGED! Three games unlocked: Battle Arena, Block City Brawl and Armor Vision!</span>';
     heroCanvas.style.animationDuration = "0.8s";
     unlockFight();
   } else {
@@ -155,6 +155,7 @@ function unlockFight() {
   if (btn.hidden) {
     btn.hidden = false;
     document.getElementById("brawlBtn").hidden = false;
+    document.getElementById("visionBtn").hidden = false;
     try { localStorage.setItem("suitCharged", "1"); } catch (e) {}
   }
 }
