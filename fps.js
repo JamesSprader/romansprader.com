@@ -96,14 +96,15 @@
   const ELEV_LOCKED = elevTex(rgb(255, 80, 80)), ELEV_OPEN = elevTex(rgb(90, 255, 140));
 
   // ---------- Pixel-art sprites ----------
-  function sprite(rows, pal) {
+  function sprite(rows, pal, glowChars = "") {
     const w = rows[0].length, h = rows.length;
-    const px = new Uint32Array(w * h), white = new Uint32Array(w * h);
+    const px = new Uint32Array(w * h), white = new Uint32Array(w * h), glow = new Uint8Array(w * h);
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const ch = rows[y][x];
       if (ch !== "." && pal[ch]) { px[y * w + x] = hex(pal[ch]); white[y * w + x] = rgb(255, 255, 255); }
+      if (glowChars.includes(ch)) glow[y * w + x] = 1;
     }
-    return { w, h, px, white };
+    return { w, h, px, white, glow };
   }
   const BOSS_ROWS = [
     "..kkkkkkkkkkkk..", ".kOOOOOOOOOOOOk.", "kOOooooooooooOOk", "kOoPPPPPPPPPPoOk",
@@ -116,17 +117,17 @@
     drone: sprite([
       "..kkkkkk..", ".kPPPPPPk.", "kPPMMMMPPk", "kPMWWWWMPk", "kPMWRRWMPk",
       "kPMWWWWMPk", "kPPMMMMPPk", ".kPPPPPPk.", "..c....c..",
-    ], { k: "#1b1b1f", P: "#4a2470", M: "#7a3cc4", W: "#ffffff", R: "#ff3df2", c: "#66f6ff" }),
+    ], { k: "#1b1b1f", P: "#4a2470", M: "#7a3cc4", W: "#ffffff", R: "#ff3df2", c: "#66f6ff" }, "R"),
     bot: sprite([
       "....YY....", ".....k....", "..OOOOOO..", "..OGGGGO..", "..OooooO..", "..OOOOOO..", ".AAAAAAAA.",
       "A.AaaaaA.A", "A.AaLLaA.A", "A.AaaaaA.A", "..AAAAAA..", "..AA..AA..", ".FFF..FFF.",
-    ], { O: "#5d6678", o: "#9aa3b5", G: "#9ef07a", A: "#2f7a3a", a: "#3fae4f", L: "#ffd166", F: "#1b1b1f", Y: "#ffd166", k: "#1b1b1f" }),
+    ], { O: "#5d6678", o: "#9aa3b5", G: "#9ef07a", A: "#2f7a3a", a: "#3fae4f", L: "#ffd166", F: "#1b1b1f", Y: "#ffd166", k: "#1b1b1f" }, "G"),
     turret: sprite([
       "...kkkk...", "...kRRk...", "..kMMMMk..", ".kMMMMMMk.", "kMMcMMcMMk",
       "kMMMMMMMMk", "kkkkkkkkkk", ".kMk..kMk.", "kkkk..kkkk",
-    ], { k: "#1b1b1f", R: "#ff3d3d", M: "#8b93a8", c: "#66f6ff" }),
-    boss: sprite(BOSS_ROWS, { k: "#0a0612", O: "#3a2d66", o: "#7a5cc4", P: "#b14bff", R: "#ff2b2b", Y: "#ffd166", W: "#ffffff" }),
-    bossAngry: sprite(BOSS_ROWS, { k: "#0a0612", O: "#3a2d66", o: "#7a5cc4", P: "#ff2b2b", R: "#ffd166", Y: "#ff2b2b", W: "#ffffff" }),
+    ], { k: "#1b1b1f", R: "#ff3d3d", M: "#8b93a8", c: "#66f6ff" }, "R"),
+    boss: sprite(BOSS_ROWS, { k: "#0a0612", O: "#3a2d66", o: "#7a5cc4", P: "#b14bff", R: "#ff2b2b", Y: "#ffd166", W: "#ffffff" }, "YW"),
+    bossAngry: sprite(BOSS_ROWS, { k: "#0a0612", O: "#3a2d66", o: "#7a5cc4", P: "#ff2b2b", R: "#ffd166", Y: "#ff2b2b", W: "#ffffff" }, "YW"),
     health: sprite(["..WWWW..", ".WWRRWW.", "WWWRRWWW", "WRRRRRRW", "WRRRRRRW", "WWWRRWWW", ".WWRRWW.", "..WWWW.."],
       { W: "#ffffff", R: "#ff3d3d" }),
     gem: sprite(["...cc...", "..cCCc..", ".cCWCCc.", "cCWCCCCc", "cCCCCCCc", ".cCCCCc.", "..cCCc..", "...cc..."],
@@ -258,7 +259,8 @@
   function makeEnemy(ch, x, y, extra = {}) {
     const T = TYPES[ch];
     return Object.assign({ T, x, y, hp: T.hp, maxHp: T.hp, awake: false, cd: 60 + Math.random() * 60, state: "idle", t: 0,
-      flash: 0, alert: 0, dead: false, summoned: false, phase: Math.random() * 6 }, extra);
+      flash: 0, alert: 0, dead: false, summoned: false, phase: Math.random() * 6,
+      home: roomAt(x, y), x0: x, y0: y, blink: 0, glitch: 0 }, extra);
   }
 
   function genFloor(z) {
@@ -570,9 +572,9 @@
   }
 
   function wake(e) {
-    e.awake = true; e.alert = 40;
+    e.awake = true; e.alert = 56;                     // shows "?" for a moment, then "!"
     e.cd = Math.max(e.cd, 75);                         // a moment to react before the first shot
-    if (e.T.kind !== "boss") sfx(880, 0.1, "square", 0.03, 200);
+    if (e.T.kind !== "boss") { sfx(523, 0.14, "sine", 0.045); setTimeout(() => sfx(392, 0.2, "sine", 0.045), 140); }
   }
 
   // Which robot is under the crosshair? (with a little aim help for young players)
@@ -676,11 +678,16 @@
       if (e.dead) continue;
       if (e.flash > 0) e.flash--;
       if (e.alert > 0) e.alert--;
+      if (e.blink > 0) e.blink--; else if (Math.random() < 0.004) e.blink = 8;      // eyes blink now and then
+      if (e.glitch > 0) e.glitch--; else if (Math.random() < 0.0025) e.glitch = 7;  // a little signal glitch
       const dx = px - e.x, dy = py - e.y, d = Math.hypot(dx, dy) || 0.001;
       const see = d < 11 && los(e.x, e.y, px, py);
       const T = e.T;
       if (T.kind === "boss") { updateBoss(e, see); continue; }
-      if (!e.awake) { if (see && d < 9) wake(e); else continue; }
+      if (!e.awake) {
+        if (see && d < 9) wake(e);
+        else { if (T.melee && d > 2.5 && !lookingAt(e)) sneak(e, dx / d, dy / d); continue; }
+      }
       e.t++;
       if (T.melee) {
         // Block bot: walk up, flash a warning, then zap
@@ -716,6 +723,18 @@
       const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy);
       if (d > 0 && d < 0.5) moveEnt(a, (-dx / d) * 0.02, (-dy / d) * 0.02);
     }
+  }
+
+  // is the player looking toward this robot (and could see it)?
+  function lookingAt(e) {
+    let da = Math.atan2(e.y - py, e.x - px) - pa;
+    da = Math.atan2(Math.sin(da), Math.cos(da));
+    return Math.abs(da) < Math.atan(FOV) + 0.2 && los(px, py, e.x, e.y);
+  }
+  function sneak(e, ux, uy) {
+    const ox = e.x, oy = e.y;
+    moveEnt(e, ux * 0.008, uy * 0.008);
+    if (roomAt(e.x, e.y) !== e.home || Math.hypot(e.x - e.x0, e.y - e.y0) > 3) { e.x = ox; e.y = oy; }
   }
 
   function updateBoss(e, see) {
@@ -831,9 +850,11 @@
 
   const fogT = (d) => Math.min(0.82, d / theme.fogDist);
 
-  function drawSprite(x, y, z, size, s, flash = false, solidCol = 0) {
+  function drawSprite(x, y, z, size, s, flash = false, solidCol = 0, fx = null) {
     const p = project(x, y, z, size, s);
     if (!p) return null;
+    if (fx && fx.dx) p.sx += fx.dx;
+    const eyes = fx && !flash ? s.glow : null, shut = fx && fx.blink;
     const x0 = Math.max(0, Math.ceil(p.sx - p.sw / 2)), x1 = Math.min(W - 1, Math.floor(p.sx + p.sw / 2));
     const y0 = Math.max(0, Math.ceil(p.top)), y1 = Math.min(H - 1, Math.floor(p.bottom));
     const t = fogT(p.ty) * 0.8;
@@ -843,8 +864,11 @@
       const tx = Math.min(s.w - 1, Math.floor(((sxp - (p.sx - p.sw / 2)) * s.w) / p.sw));
       for (let syp = y0; syp <= y1; syp++) {
         const ty = Math.min(s.h - 1, Math.floor(((syp - p.top) * s.h) / p.sh));
-        const c = solidCol || src[ty * s.w + tx];
-        if (c) buf[syp * W + sxp] = haze(c, t);
+        const i = ty * s.w + tx;
+        const c = solidCol || src[i];
+        if (!c) continue;
+        if (eyes && eyes[i]) buf[syp * W + sxp] = shut ? rgb(40, 40, 52) : c;   // glowing eyes cut through the haze
+        else buf[syp * W + sxp] = haze(c, t);
       }
     }
     return p;
@@ -931,7 +955,8 @@
         const hover = T.kind === "drone" ? Math.sin(tick / 15 + e.phase) * 0.04 : 0;
         const s = T.kind === "boss" && e.angry ? SPR.bossAngry : SPR[T.spr];
         const warn = e.state === "windup" && tick % 6 < 3;
-        e.scr = drawSprite(e.x, e.y, T.z + hover, T.size, s, e.flash > 0 || warn);
+        const jit = e.glitch > 0 ? (tick % 2 ? 2 : -2) : 0;
+        e.scr = drawSprite(e.x, e.y, T.z + hover, T.size, s, e.flash > 0 || warn, 0, { dx: jit, blink: e.blink > 0 });
       } else if (t.p) {
         drawSprite(t.p.x, t.p.y, 0.08 + Math.sin(tick / 12) * 0.04, 0.28, t.p.kind === "health" ? SPR.health : SPR.gem);
       } else if (t.dec) {
@@ -956,12 +981,30 @@
     ctx.fillStyle = col; ctx.fillText(s, x, y);
   }
 
+  const EYES = { drone: [0.45, "#ff3df2"], bot: [0.27, "#9ef07a"], turret: [0.16, "#ff3d3d"] };
+  function drawEyeGlow() {
+    // a soft glow around robot eyes, so you can spot them down a hazy hallway
+    for (const e of enemies) {
+      const eye = EYES[e.T.kind];
+      if (!eye || e.dead || !e.scr || e.blink > 0) continue;
+      const col = Math.max(0, Math.min(W - 1, Math.round(e.scr.sx)));
+      if (e.scr.ty >= zbuf[col] || e.scr.ty < 1.5) continue;
+      const ey = e.scr.top + e.scr.sh * eye[0], rad = Math.max(2.5, e.scr.sw * 0.16);
+      ctx.globalAlpha = 0.28 + 0.08 * Math.sin(tick / 9 + e.phase);
+      ctx.fillStyle = eye[1];
+      ctx.beginPath(); ctx.arc(e.scr.sx, ey, rad, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
   function drawHUD() {
     const S = suit();
+    drawEyeGlow();
     for (const e of enemies) {
       if (e.dead || !e.scr || e.alert <= 0 || e.T.kind === "boss") continue;
       if (e.scr.ty < zbuf[Math.max(0, Math.min(W - 1, Math.round(e.scr.sx)))] + 0.2) {
-        text("!", e.scr.sx, e.scr.top - 3, Math.max(8, Math.min(16, Math.round(e.scr.sh / 4))), e.state === "windup" ? "#e11d48" : "#d97706");
+        const q = e.alert > 40 && e.state !== "windup";
+        text(q ? "?" : "!", e.scr.sx, e.scr.top - 3, Math.max(8, Math.min(16, Math.round(e.scr.sh / 4))), e.state === "windup" ? "#e11d48" : q ? "#6d5bd0" : "#d97706");
       }
     }
     if (ring) {
