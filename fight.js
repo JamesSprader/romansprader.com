@@ -40,7 +40,7 @@
     const k = KEYMAP[e.key];
     if (k) keys[k] = false;
   });
-  document.querySelectorAll(".pad button").forEach((b) => {
+  document.querySelectorAll("#arena .pad button").forEach((b) => {
     const k = b.dataset.k;
     const down = (e) => { e.preventDefault(); if (!keys[k]) pressed[k] = true; keys[k] = true; if (k === "punch") pressed.start = true; };
     const up = (e) => { e.preventDefault(); keys[k] = false; };

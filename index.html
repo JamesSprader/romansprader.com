@@ -60,6 +60,7 @@
       <p id="mineMsg" class="mine-msg">Grass = 1 hit · Dirt = 2 hits · Stone = 3 hits</p>
       <button id="resetMine" class="btn small">NEW MINE ↻</button>
       <button id="fightBtn" class="btn small fight-btn" hidden>⚔ ENTER THE BATTLE ARENA ▶</button>
+      <button id="brawlBtn" class="btn small fight-btn brawl-btn" hidden>🏙 BLOCK CITY BRAWL ▶</button>
     </section>
 
     <section id="about" class="panel">
@@ -127,7 +128,36 @@
     </div>
   </div>
 
+  <div id="brawl" class="arena" hidden>
+    <div class="arena-inner">
+      <div class="arena-top">
+        <span>🏙 BLOCK CITY BRAWL</span>
+        <div>
+          <button id="brawlMute" class="btn small">SOUND: ON</button>
+          <button id="brawlClose" class="btn small">EXIT ✕</button>
+        </div>
+      </div>
+      <canvas id="brawlCanvas" class="game-canvas" width="384" height="216" aria-label="Side-scrolling brawler: clear the city streets and beat the boss"></canvas>
+      <div class="pad">
+        <div class="pad-group">
+          <button data-k="left" aria-label="Move left">◀</button>
+          <button data-k="up" aria-label="Move up the street">▲</button>
+          <button data-k="down" aria-label="Move down the street">▼</button>
+          <button data-k="right" aria-label="Move right">▶</button>
+        </div>
+        <div class="pad-group">
+          <button data-k="punch" class="atk">PUNCH</button>
+          <button data-k="kick" class="atk">KICK</button>
+          <button data-k="jump" class="atk jump">JUMP</button>
+          <button data-k="blast" class="atk blast">BLAST</button>
+        </div>
+      </div>
+      <p class="controls">Move: arrows or WASD (↑ ↓ walk up and down the street) · Punch: J (tap 3× for a combo) · Kick: K · Jump: Space (punch in the air = jump kick) · Blast: L · Exit: Esc</p>
+    </div>
+  </div>
+
   <script src="script.js"></script>
   <script src="fight.js"></script>
+  <script src="brawl.js"></script>
 </body>
 </html>
