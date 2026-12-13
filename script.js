@@ -134,7 +134,7 @@ function collect(el, e) {
   document.body.appendChild(p);
   setTimeout(() => p.remove(), 900);
   if (crystalsFound >= CRYSTALS_TO_WIN) {
-    msg.innerHTML = '<span class="cyan">SUIT FULLY CHARGED! The Glitch King has appeared... are you ready?</span>';
+    msg.innerHTML = '<span class="cyan">SUIT FULLY CHARGED! Three villains await in the Battle Arena... are you ready?</span>';
     heroCanvas.style.animationDuration = "0.8s";
     unlockFight();
   } else {
