@@ -66,6 +66,7 @@ SUITS.forEach((suit, i) => {
     b.classList.add("active");
     drawHero(labCanvas, suit);
     drawHero(heroCanvas, suit);
+    window.currentSuit = suit;
   };
   swatchBox.appendChild(b);
 });
@@ -133,8 +134,9 @@ function collect(el, e) {
   document.body.appendChild(p);
   setTimeout(() => p.remove(), 900);
   if (crystalsFound >= CRYSTALS_TO_WIN) {
-    msg.innerHTML = '<span class="cyan">SUIT FULLY CHARGED! You are ready to fly!</span>';
+    msg.innerHTML = '<span class="cyan">SUIT FULLY CHARGED! The Glitch King has appeared... are you ready?</span>';
     heroCanvas.style.animationDuration = "0.8s";
+    unlockFight();
   } else {
     msg.textContent = `Crystals: ${crystalsFound} / ${CRYSTALS_TO_WIN}. Keep digging!`;
   }
@@ -146,6 +148,16 @@ function updatePower() {
   pct.textContent = p;
   if (p < 100) heroCanvas.style.animationDuration = "";
 }
+
+// Once the suit has been charged, the fight stays unlocked on this device
+function unlockFight() {
+  const btn = document.getElementById("fightBtn");
+  if (btn.hidden) {
+    btn.hidden = false;
+    try { localStorage.setItem("suitCharged", "1"); } catch (e) {}
+  }
+}
+try { if (localStorage.getItem("suitCharged")) unlockFight(); } catch (e) {}
 
 document.getElementById("resetMine").onclick = buildMine;
 buildMine();

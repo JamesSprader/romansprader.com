@@ -59,6 +59,7 @@
       <div id="mineGrid" class="mine-grid"></div>
       <p id="mineMsg" class="mine-msg">Grass = 1 hit · Dirt = 2 hits · Stone = 3 hits</p>
       <button id="resetMine" class="btn small">NEW MINE ↻</button>
+      <button id="fightBtn" class="btn small fight-btn" hidden>⚔ FIGHT THE GLITCH KING ▶</button>
     </section>
 
     <section id="about" class="panel">
@@ -99,6 +100,34 @@
     <p>Built by Roman · Powered by blocks and repulsors · romansprader.com</p>
   </footer>
 
+  <div id="arena" class="arena" hidden>
+    <div class="arena-inner">
+      <div class="arena-top">
+        <span>⚔ BATTLE ARENA</span>
+        <div>
+          <button id="muteBtn" class="btn small">SOUND: ON</button>
+          <button id="closeArena" class="btn small">EXIT ✕</button>
+        </div>
+      </div>
+      <canvas id="fightCanvas" width="384" height="216" aria-label="Fighting game: armored hero versus the Glitch King"></canvas>
+      <div class="pad">
+        <div class="pad-group">
+          <button data-k="left" aria-label="Move left">◀</button>
+          <button data-k="up" aria-label="Jump">▲</button>
+          <button data-k="right" aria-label="Move right">▶</button>
+          <button data-k="down" aria-label="Block">🛡</button>
+        </div>
+        <div class="pad-group">
+          <button data-k="punch" class="atk">PUNCH</button>
+          <button data-k="kick" class="atk">KICK</button>
+          <button data-k="blast" class="atk blast">BLAST</button>
+        </div>
+      </div>
+      <p class="controls">Move: ← → or A D · Jump: ↑ or W · Block: ↓ or S (or hold away) · Punch: J · Kick: K · Repulsor Blast: L · Exit: Esc</p>
+    </div>
+  </div>
+
   <script src="script.js"></script>
+  <script src="fight.js"></script>
 </body>
 </html>
