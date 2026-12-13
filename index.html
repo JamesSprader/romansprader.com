@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Roman's Block Armor HQ</title>
+  <meta name="description" content="Roman's website: blocky worlds, armored heroes, and cool builds.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'><rect width='8' height='8' fill='%23b3121a'/><rect x='1' y='1' width='6' height='4' fill='%23f2b632'/><rect x='2' y='2' width='1' height='1' fill='%2366f6ff'/><rect x='5' y='2' width='1' height='1' fill='%2366f6ff'/></svg>">
+</head>
+<body>
+  <canvas id="stars" aria-hidden="true"></canvas>
+
+  <nav class="topbar">
+    <a href="#top" class="logo">ROMAN<span>.HQ</span></a>
+    <div class="links">
+      <a href="#suit">Suit Lab</a>
+      <a href="#mine">Mine</a>
+      <a href="#about">About</a>
+      <a href="#builds">Builds</a>
+    </div>
+  </nav>
+
+  <header id="top" class="hero">
+    <div class="hero-text">
+      <p class="tag">&gt; SYSTEM ONLINE_</p>
+      <h1>ROMAN'S<br><span class="gold">BLOCK ARMOR</span><br>HQ</h1>
+      <p class="sub">Where blocky worlds meet high-tech armor. Build it. Mine it. Suit up!</p>
+      <a class="btn" href="#mine">START MINING ▶</a>
+    </div>
+    <div class="hero-art">
+      <canvas id="heroSprite" width="160" height="200" aria-label="A blocky armored hero"></canvas>
+      <div class="hover-shadow"></div>
+    </div>
+  </header>
+
+  <div class="grass-strip" aria-hidden="true"></div>
+
+  <main>
+    <section id="suit" class="panel">
+      <h2>⚙ SUIT LAB</h2>
+      <p>Pick your armor colors. Every hero needs their own style!</p>
+      <div class="suit-lab">
+        <canvas id="labSprite" width="160" height="200" aria-label="Your custom armored hero"></canvas>
+        <div class="swatches" id="swatches"></div>
+      </div>
+    </section>
+
+    <section id="mine" class="panel">
+      <h2>⛏ POWER CORE MINE</h2>
+      <p>Click blocks to mine them. Find the glowing <span class="cyan">power crystals</span> to charge the suit!</p>
+      <div class="meter">
+        <div class="meter-label">SUIT POWER: <span id="powerPct">0</span>%</div>
+        <div class="meter-bar"><div id="powerFill"></div></div>
+      </div>
+      <div id="mineGrid" class="mine-grid"></div>
+      <p id="mineMsg" class="mine-msg">Grass = 1 hit · Dirt = 2 hits · Stone = 3 hits</p>
+      <button id="resetMine" class="btn small">NEW MINE ↻</button>
+    </section>
+
+    <section id="about" class="panel">
+      <h2>☰ ABOUT THE BUILDER</h2>
+      <div class="about">
+        <div class="card">
+          <h3>Hi, I'm Roman!</h3>
+          <p>This is my website. I designed it myself (with a little help from my AI sidekick).</p>
+        </div>
+        <div class="card">
+          <h3>Things I Like</h3>
+          <ul>
+            <li>Building huge things out of blocks</li>
+            <li>Armored superheroes and cool gadgets</li>
+            <li>(Roman: add more here!)</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>My Superpower</h3>
+          <p>(Roman: what would your superpower be?)</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="builds" class="panel">
+      <h2>▦ MY BUILDS</h2>
+      <p>Coming soon: pictures and stories of my best creations.</p>
+      <div class="builds">
+        <div class="build b1"><span>Sky Base</span></div>
+        <div class="build b2"><span>Armor Workshop</span></div>
+        <div class="build b3"><span>Secret Cave</span></div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="grass-strip small" aria-hidden="true"></div>
+    <p>Built by Roman · Powered by blocks and repulsors · romansprader.com</p>
+  </footer>
+
+  <script src="script.js"></script>
+</body>
+</html>
