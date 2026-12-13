@@ -205,7 +205,6 @@ h3 { font-size: 13px; color: var(--cyan); margin-bottom: 12px; line-height: 1.5;
 .vision-btn { background: #1f8a5a; box-shadow: inset -4px -4px 0 #0f4f33, inset 4px 4px 0 #4bd08e, 4px 4px 0 #000; }
 .vision-btn:hover { background: #26a86d; }
 #visionCanvas { cursor: crosshair; }
-.pad .jump { background: #c98b14; box-shadow: inset -3px -3px 0 #7a540c, inset 3px 3px 0 #ffd166; }
 #fightCanvas, #brawlCanvas, #visionCanvas {
   display: block; width: 100%; aspect-ratio: 384 / 216;
   max-height: calc(100vh - 190px); object-fit: contain;
@@ -223,6 +222,8 @@ h3 { font-size: 13px; color: var(--cyan); margin-bottom: 12px; line-height: 1.5;
 .pad button:active { transform: translate(2px, 2px); background: #2f3a70; }
 .pad .atk { background: var(--red); box-shadow: inset -3px -3px 0 var(--red-dark), inset 3px 3px 0 #e2434b; font-size: 10px; }
 .pad .blast { background: #1aa6b7; box-shadow: inset -3px -3px 0 #0d5f69, inset 3px 3px 0 #66f6ff; }
+.pad .aim { background: #7c3aed; box-shadow: inset -3px -3px 0 #4c1d95, inset 3px 3px 0 #c4b5fd; }
+.pad .jump { background: #c98b14; box-shadow: inset -3px -3px 0 #7a540c, inset 3px 3px 0 #ffd166; }
 .controls { margin-top: 10px; font-size: 18px; opacity: .8; text-align: center; }
 @media (hover: none), (max-height: 500px) {
   .controls { display: none; }

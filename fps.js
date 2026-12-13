@@ -383,7 +383,7 @@
   // ---------- Input ----------
   const keys = {}, pressed = {};
   const KEYMAP = {
-    ArrowUp: "fwd", w: "fwd", W: "fwd", ArrowDown: "back", s: "back", S: "back",
+    ArrowUp: "fwd", w: "fwd", W: "fwd", ArrowDown: "back", s: "back", S: "back", Shift: "aim", i: "aim", I: "aim",
     ArrowLeft: "turnL", ArrowRight: "turnR", q: "turnL", Q: "turnL", e: "turnR", E: "turnR",
     a: "strL", A: "strL", d: "strR", D: "strR",
     " ": "fire", j: "fire", J: "fire", l: "mega", L: "mega", k: "mega", K: "mega", Enter: "start",
@@ -411,8 +411,13 @@
   let mouseDX = 0;
   cv.addEventListener("click", () => { if (running && document.pointerLockElement !== cv && cv.requestPointerLock) cv.requestPointerLock(); });
   addEventListener("mousemove", (e) => { if (document.pointerLockElement === cv) mouseDX += e.movementX || 0; });
-  addEventListener("mousedown", () => { if (document.pointerLockElement === cv) { if (!keys.fire) pressed.fire = true; keys.fire = true; } });
-  addEventListener("mouseup", () => { if (document.pointerLockElement === cv) keys.fire = false; });
+  addEventListener("mousedown", (e) => {
+    if (document.pointerLockElement !== cv) return;
+    if (e.button === 2) { keys.aim = true; return; }
+    if (!keys.fire) pressed.fire = true; keys.fire = true;
+  });
+  addEventListener("mouseup", (e) => { if (document.pointerLockElement !== cv) return; if (e.button === 2) keys.aim = false; else keys.fire = false; });
+  cv.addEventListener("contextmenu", (e) => e.preventDefault());
 
   // ---------- Sound ----------
   let actx = null, muted = false;
@@ -441,6 +446,7 @@
   let phase = "title", phaseT = 0, tick = 0;
   let px = 2, py = 2, pa = 0, hp = 100, score = 0, best = 0, invuln = 0, hurt = 0, shake = 0;
   let fireCd = 0, megaCd = 0, recoil = 0, beamT = 0, ring = 0, bob = 0, turnHeld = 0;
+  let aimT = 0, FOV = 0.66;                            // aimT: 0 = normal view, 1 = fully zoomed in
   let enemies = [], orbs = [], pickups = [], debris = [], pops = [], banner = null, flow = null;
   let enemiesLeft = 0, exitOpen = false, bossActive = false, boss = null, aimed = null, fade = 0;
   try { best = parseInt(localStorage.getItem("visionBest") || "0", 10) || 0; } catch (e) {}
@@ -590,7 +596,11 @@
     fireCd = 14; recoil = 6; beamT = 4;
     sfx(900, 0.08, "square", 0.035, -500);
     const t = target();
-    if (t) damage(t, 1);
+    if (t) {
+      const power = aimT > 0.8;                         // a steady, aimed shot does double damage
+      damage(t, power ? 2 : 1);
+      if (power) pops.push({ txt: "POWER SHOT!", life: 30, col: "#c026d3" });
+    }
   }
 
   function mega() {
@@ -611,10 +621,14 @@
     const str = (keys.strR ? 1 : 0) - (keys.strL ? 1 : 0);
     const turn = (keys.turnR ? 1 : 0) - (keys.turnL ? 1 : 0);
     turnHeld = turn ? turnHeld + 1 : 0;
-    pa += turn * (turnHeld < 12 ? 0.02 : 0.045) + mouseDX * 0.0035;   // gentle at first for fine aiming
+    aimT = keys.aim ? Math.min(1, aimT + 0.12) : Math.max(0, aimT - 0.15);
+    FOV = 0.66 - 0.3 * aimT;                           // zoom in while aiming
+    const steady = 1 - 0.6 * aimT;                    // turn and walk slower for careful aim
+    pa += (turn * (turnHeld < 12 ? 0.02 : 0.045) + mouseDX * 0.0035) * steady;   // gentle at first for fine aiming
     mouseDX = 0;
     const dx = Math.cos(pa), dy = Math.sin(pa);
-    const mx = dx * fwd * 0.05 - dy * str * 0.04, my = dy * fwd * 0.05 + dx * str * 0.04;
+    const mv = 1 - 0.5 * aimT;
+    const mx = (dx * fwd * 0.05 - dy * str * 0.04) * mv, my = (dy * fwd * 0.05 + dx * str * 0.04) * mv;
     if (!blocked(px + mx, py, 0.22)) px += mx;
     if (!blocked(px, py + my, 0.22)) py += my;
     if (fwd || str) bob += 0.22;
@@ -802,7 +816,7 @@
   function suit() { return window.currentSuit || { R: "#b3121a", G: "#f2b632", C: "#66f6ff" }; }
 
   function project(x, y, z, size, s) {
-    const dirX = Math.cos(pa), dirY = Math.sin(pa), plX = -dirY * 0.66, plY = dirX * 0.66;
+    const dirX = Math.cos(pa), dirY = Math.sin(pa), plX = -dirY * FOV, plY = dirX * FOV;
     const sx = x - px, sy = y - py;
     const inv = 1 / (plX * dirY - dirX * plY);
     const tx = inv * (dirY * sx - dirX * sy);
@@ -837,7 +851,7 @@
   }
 
   function render() {
-    const dirX = Math.cos(pa), dirY = Math.sin(pa), plX = -dirY * 0.66, plY = dirX * 0.66;
+    const dirX = Math.cos(pa), dirY = Math.sin(pa), plX = -dirY * FOV, plY = dirX * FOV;
     const TH = theme, wave = (tick >> 3) & 15;
     // floor and ceiling
     const r0x = dirX - plX, r0y = dirY - plY, r1x = dirX + plX, r1y = dirY + plY;
@@ -956,7 +970,7 @@
       ctx.beginPath(); ctx.arc(W / 2, HALF, ring * 10, 0, Math.PI * 2); ctx.stroke();
       ctx.globalAlpha = 1;
     }
-    const cx = W / 2 + 58, cy = H - 46 + recoil + Math.abs(Math.sin(bob)) * 3;
+    const cx = W / 2 + 58 - 30 * aimT, cy = H - 46 + recoil + Math.abs(Math.sin(bob)) * 3 + 22 * aimT;
     if (beamT > 0) {
       ctx.strokeStyle = S.C; ctx.lineWidth = 4 - beamT / 2;
       ctx.beginPath(); ctx.moveTo(cx + 8, cy - 10); ctx.lineTo(W / 2, HALF); ctx.stroke();
@@ -972,8 +986,25 @@
     if (beamT > 0) { ctx.globalAlpha = 0.6; r(cx - 10, cy - 24, 40, 18, S.C); ctx.globalAlpha = 1; }
     aimed = phase === "play" ? target() : null;
     const ch = aimed ? "#e11d48" : "#1d4ed8";
-    r(W / 2 - 8, HALF - 1, 5, 2, ch); r(W / 2 + 3, HALF - 1, 5, 2, ch);
-    r(W / 2 - 1, HALF - 8, 2, 5, ch); r(W / 2 - 1, HALF + 3, 2, 5, ch);
+    if (aimT > 0.05) {
+      // targeting scope
+      const rad = 40 - 10 * aimT;
+      ctx.globalAlpha = 0.18 * aimT;
+      ctx.fillStyle = "#1e1b3a";
+      ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.arc(W / 2, HALF, rad + 6, 0, Math.PI * 2, true); ctx.fill();
+      ctx.globalAlpha = Math.min(1, aimT * 1.2);
+      ctx.strokeStyle = ch; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(W / 2, HALF, rad, 0, Math.PI * 2); ctx.stroke();
+      r(W / 2 - rad - 6, HALF - 1, 12, 2, ch); r(W / 2 + rad - 6, HALF - 1, 12, 2, ch);
+      r(W / 2 - 1, HALF - rad - 6, 2, 12, ch); r(W / 2 - 1, HALF + rad - 6, 2, 12, ch);
+      r(W / 2 - 1, HALF - 1, 2, 2, ch);
+      if (aimed && tick % 20 < 14) text("LOCKED", W / 2, HALF + rad + 14, 6, "#e11d48");
+      else if (aimT > 0.8) text("AIM x2", W / 2, HALF + rad + 14, 6, "#1d4ed8");
+      ctx.globalAlpha = 1;
+    } else {
+      r(W / 2 - 8, HALF - 1, 5, 2, ch); r(W / 2 + 3, HALF - 1, 5, 2, ch);
+      r(W / 2 - 1, HALF - 8, 2, 5, ch); r(W / 2 - 1, HALF + 3, 2, 5, ch);
+    }
     ctx.globalAlpha = 0.85;
     r(0, 0, 26, 4, S.R); r(0, 0, 4, 26, S.R); r(W - 26, 0, 26, 4, S.R); r(W - 4, 0, 4, 26, S.R);
     r(0, H - 4, 26, 4, S.R); r(0, H - 26, 4, 26, S.R); r(W - 26, H - 4, 26, 4, S.R); r(W - 4, H - 26, 4, 26, S.R);
@@ -1036,7 +1067,8 @@
       text("Doors close behind you... and rooms may change!", W / 2, 80, 6, "#6d5bd0");
       text("Move: UP/DOWN or W S   Turn: LEFT/RIGHT", W / 2, 104, 6, "#1e1b3a");
       text("Side-step: A D   Blast: SPACE or J (hold it!)", W / 2, 118, 6, "#1e1b3a");
-      text("Mega blast: L   Mouse: click the game   Exit: Esc", W / 2, 132, 6, "#1e1b3a");
+      text("AIM: hold SHIFT (or right mouse) = zoom + x2 damage", W / 2, 132, 6, "#c026d3");
+      text("Mega blast: L   Mouse: click the game   Exit: Esc", W / 2, 141, 5, "#1e1b3a");
       text("Red ! means a robot is about to zap: back up!", W / 2, 150, 6, "#c2410c");
       if (Math.floor(phaseT / 30) % 2) text("PRESS ENTER OR FIRE TO START", W / 2, 178, 7, "#1d4ed8");
       if (best) text("BEST " + best, W / 2, 198, 6, "#6b6b8a");
@@ -1098,7 +1130,7 @@
   // read-only peek at the game, handy for testing
   window.visionStatus = () => ({
     phase, zone, score, hp, px: +px.toFixed(2), py: +py.toFixed(2), pa: +pa.toFixed(3), enemiesLeft, exitOpen, bossActive,
-    fireCd, megaCd, aimed: !!aimed, shifts, roomHere: grid ? roomAt(px, py) : -1,
+    fireCd, megaCd, aimed: !!aimed, aimT: +aimT.toFixed(2), shifts, roomHere: grid ? roomAt(px, py) : -1,
     exit: exitDoor && { x: exitDoor.x, y: exitDoor.y, open: +exitDoor.open.toFixed(2) },
     doors: doors ? [...doors.values()].map((d) => ({ x: d.x, y: d.y, open: +d.open.toFixed(2), locked: d.locked, elevator: d.elevator })) : [],
     boss: boss && { hp: boss.hp, angry: !!boss.angry, x: +boss.x.toFixed(2), y: +boss.y.toFixed(2), dead: boss.dead },
